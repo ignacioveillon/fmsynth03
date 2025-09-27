@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>FM Synth Chord Instant On/Off</title>
+  <script src="https://cdn.jsdelivr.net/npm/tone@next/build/Tone.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 40px;
+      background: #f0f0f0;
+      color: #333;
+    }
+
+    .section {
+      margin-bottom: 20px;
+    }
+
+    button {
+      margin-right: 10px;
+      padding: 10px 20px;
+      font-size: 16px;
+    }
+
+    .slider-group {
+      margin: 20px 0;
+    }
+
+    .dropdown-group {
+      margin: 20px 0;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 5px;
+    }
+
+    input[type=range], select {
+      width: 300px;
+      font-size: 16px;
+      padding: 5px;
+    }
+  </style>
+</head>
+<body>
+  <h1>FM Synth Chord Instant On/Off</h1>
+
+  <!-- Audio Context Button -->
+  <div class="section">
+    <button id="initAudioBtn">Start AudioContext</button>
+  </div>
+
+  <!-- Start / Stop -->
+  <div class="section">
+    <button id="startBtn" disabled>Start</button>
+    <button id="stopBtn" disabled>Stop</button>
+  </div>
+
+  <!-- Carrier Waveform -->
+  <div class="dropdown-group">
+    <label for="carrierWave">Carrier Waveform:</label>
+    <select id="carrierWave" disabled>
+      <option value="sine" selected>Sine</option>
+      <option value="triangle">Triangle</option>
+      <option value="sawtooth">Sawtooth</option>
+      <option value="square">Square</option>
+    </select>
+  </div>
+
+  <!-- Modulator Waveform -->
+  <div class="dropdown-group">
+    <label for="modWave">Modulator Waveform:</label>
+    <select id="modWave" disabled>
+      <option value="sine" selected>Sine</option>
+      <option value="triangle">Triangle</option>
+      <option value="sawtooth">Sawtooth</option>
+      <option value="square">Square</option>
+    </select>
+  </div>
+
+  <!-- Sliders -->
+  <div class="slider-group">
+    <label for="harmonicity">Harmonicity: <span id="harmonicityVal">2</span></label>
+    <input type="range" id="harmonicity" min="1" max="10" step="1" value="2" disabled>
+  </div>
+
+  <div class="slider-group">
+    <label for="modIndex">Modulation Index: <span id="modIndexVal">32</span></label>
+    <input type="range" id="modIndex" min="0" max="50" step="1" value="32" disabled>
+  </div>
+
+  <div class="slider-group">
+    <label for="volume">Master Volume: <span id="volumeVal">0</span> dB</label>
+    <input type="range" id="volume" min="-60" max="0" step="1" value="0" disabled>
+  </div>
+
+  <script>
+    // --- Setup Synth ---
+    const master = new Tone.Volume(0).toDestination();
+    const gainNode = new Tone.Gain(0).connect(master);
+    const chordNotes = ["C1", "C2", "G2", "C3"];
+
+    const fmPoly = new Tone.PolySynth({
+      maxPolyphony: 4,
+      voice: Tone.FMSynth,
+      options: {
+        oscillator: { type: "sine" },       // Carrier
+        modulation: { type: "sine" },       // Modulator
+        envelope: { attack: 0, decay: 0, sustain: 1, release: 0 },
+        harmonicity: 2,
+        modulationIndex: 32
+      }
+    }).connect(gainNode);
+
+    // --- Elements ---
+    const initAudioBtn = document.getElementById("initAudioBtn");
+    const startBtn = document.getElementById("startBtn");
+    const stopBtn = document.getElementById("stopBtn");
+
+    const carrierWave = document.getElementById("carrierWave");
+    const modWave = document.getElementById("modWave");
+
+    const harmonicity = document.getElementById("harmonicity");
+    const harmonicityVal = document.getElementById("harmonicityVal");
+    const modIndex = document.getElementById("modIndex");
+    const modIndexVal = document.getElementById("modIndexVal");
+    const volume = document.getElementById("volume");
+    const volumeVal = document.getElementById("volumeVal");
+
+    // --- Unlock Audio Context ---
+    let audioStarted = false;
+
+    initAudioBtn.addEventListener("click", async () => {
+      if (audioStarted) return;
+
+      await Tone.start();
+      console.log("AudioContext started");
+
+      fmPoly.triggerAttack(chordNotes); // play but muted
+
+      // Enable UI
+      [startBtn, stopBtn, harmonicity, modIndex, volume, carrierWave, modWave].forEach(el => el.disabled = false);
+
+      // Update button
+      initAudioBtn.textContent = "AudioContext Started";
+      initAudioBtn.style.backgroundColor = "#ccc";
+      initAudioBtn.style.cursor = "default";
+
+      audioStarted = true;
+    });
+
+    // --- Start/Stop ---
+    startBtn.addEventListener("click", () => gainNode.gain.value = 1);
+    stopBtn.addEventListener("click", () => gainNode.gain.value = 0);
+
+    // --- Harmonicity ---
+    harmonicity.addEventListener("input", e => {
+      const val = parseInt(e.target.value);
+      fmPoly.set({ harmonicity: val });
+      harmonicityVal.textContent = val;
+    });
+
+    // --- Modulation Index ---
+    modIndex.addEventListener("input", e => {
+      const val = parseFloat(e.target.value);
+      fmPoly.set({ modulationIndex: val });
+      modIndexVal.textContent = val;
+    });
+
+    // --- Volume ---
+    volume.addEventListener("input", e => {
+      const val = parseFloat(e.target.value);
+      master.volume.value = val;
+      volumeVal.textContent = val;
+    });
+
+    // --- Carrier Waveform ---
+    carrierWave.addEventListener("change", e => {
+      const type = e.target.value;
+      fmPoly.set({ oscillator: { type } });
+    });
+
+    // --- Modulator Waveform ---
+    modWave.addEventListener("change", e => {
+      const type = e.target.value;
+      fmPoly.set({ modulation: { type } });
+    });
+  </script>
+</body>
+</html>
